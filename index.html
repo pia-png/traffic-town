@@ -1,0 +1,691 @@
+<title>Traffic Town</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: slim header, then town (message, map, sensors) beside code (Run, editor, help tucked away) */
+:root{
+  color-scheme:light;
+  --sky:#eef6fb; --paper:#ffffff; --grass:#d5edc8; --sun:#fff1b5;
+  --ink:#27415a; --soft:#5d7489; --line:#dbe7f0; --go:#2c8f50;
+  --display:"Fredoka","Trebuchet MS",sans-serif;
+  --body:"Nunito","Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--sky);color:var(--ink);font:500 15px/1.5 var(--body);
+  padding-block:14px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+h1{font:700 28px/1.1 var(--display);margin:0}
+.sub,.series{margin:0;color:var(--soft);font-weight:700;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--paper);border-radius:20px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;min-height:46px}
+h2{font:600 20px var(--display);margin:0}
+button{font:600 15px var(--display);color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:7px 14px;cursor:pointer}
+button:hover{filter:brightness(.96)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2b7bd6;outline-offset:2px}
+#run{background:var(--go);border-color:var(--go);color:#fff;font-size:19px;min-width:140px}
+#run.stop{background:#c4473e;border-color:#c4473e}
+select{font:700 13px var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:9px;padding:3px 6px}
+.mapbox{align-self:center;width:100%;max-width:max(360px,calc(100vh - 280px));aspect-ratio:1}
+#map{display:block;width:100%;height:100%;border-radius:16px;background:var(--grass)}
+#map text{font-family:var(--display);fill:#4d6b4a}
+#score{font-weight:700;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.sensors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.sensors{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sensor{border-radius:12px;background:#f3f7fa;color:var(--soft);padding:6px 4px;text-align:center;font:500 12px/1.5 var(--mono)}
+.sensor.on{background:var(--sun);color:var(--ink)}
+.sensor b{display:block;font:600 15px var(--display)}
+.foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-weight:700;font-size:13px;color:var(--soft)}
+.foot button{font-size:13px;padding:3px 10px}
+.editor{display:flex;height:max(360px,calc(100vh - 340px));max-height:560px;background:#fff;border:2px solid var(--line);border-radius:14px;overflow:hidden;font:500 14px/22px var(--mono)}
+.gutter{width:42px;flex:none;overflow:hidden;background:#eef6fc;color:#7891a8;text-align:right;position:relative}
+.gutter pre{margin:0;padding:10px 8px 40px 0;font:inherit}
+.code{position:relative;flex:1;min-width:0}
+.code pre,.code textarea{position:absolute;inset:0;margin:0;padding:10px 12px;font:inherit;white-space:pre;tab-size:2;letter-spacing:0;font-variant-ligatures:none}
+.code pre{overflow:hidden;pointer-events:none;color:var(--ink)}
+.code textarea{background:transparent;color:transparent;caret-color:var(--ink);border:0;resize:none;outline:0;overflow:auto;width:100%;height:100%}
+.code textarea::selection{background:rgba(80,160,235,.3)}
+.editor:focus-within{border-color:#2b7bd6}
+#mark{position:absolute;left:0;right:0;height:22px;background:#fff0a6;pointer-events:none}
+#mark.err{background:#ffd5cf}
+.c{color:#70869a;font-style:italic}.s{color:#1f7a45}.n{color:#a34b00}.k{color:#8b3fb5;font-weight:700}.f{color:#1565b8;font-weight:700}.v{color:#b1356b;font-weight:700}
+#msg{border-radius:12px;padding:9px 14px;background:#f3f7fa;min-height:68px}
+#msg.good{background:#e2f5da}
+#msg.warn{background:var(--sun)}
+#msg.bad{background:#ffe3df}
+#msg strong{font:600 16px var(--display);display:block}
+#msg p{margin:0;font-size:14px;overflow-wrap:anywhere}
+#log{margin:6px 0 0;padding:0;list-style:none;max-height:150px;overflow:auto;font:500 12.5px/1.7 var(--mono);overflow-wrap:anywhere}
+details{border-top:2px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font:600 15px var(--display)}
+.ref{display:flex;flex-direction:column;margin-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:6px 0}
+.row button{font:700 12.5px var(--mono);padding:3px 9px;border:0;background:#eef6fc}
+.row span{flex:1;min-width:200px;font-size:13.5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="brand"><h1>Traffic Town</h1><p class="sub">Build it. Code it. Run it.</p></div>
+  <p class="series">Framework Discovery Series | December Robotics &amp; Coding</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Intersection">
+    <div class="head">
+      <div><h2>The town</h2><span id="score"></span></div>
+      <button id="newScn">🎲 New traffic</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <div class="mapbox"><svg id="map" viewBox="0 0 600 600" role="img" aria-label="Four-way intersection seen from above"></svg></div>
+    <div class="sensors" id="sensors"></div>
+  </section>
+
+  <section class="panel" aria-label="Code workshop">
+    <div class="head">
+      <h2>Your code</h2>
+      <button id="run">▶ Run</button>
+    </div>
+    <div class="editor">
+      <div class="gutter" aria-hidden="true"><pre id="nums"></pre></div>
+      <div class="code">
+        <div id="mark" hidden></div>
+        <pre id="hl" aria-hidden="true"></pre>
+        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="JavaScript code editor. Press Escape then Tab to leave."></textarea>
+      </div>
+    </div>
+    <div class="foot">
+      <label>Speed <select id="speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2.5">Fast</option></select></label>
+      <button id="restore">Restore starter code</button>
+    </div>
+    <details>
+      <summary>Help: what can I type?</summary>
+      <div class="ref" id="ref"></div>
+    </details>
+    <details>
+      <summary>What happened, step by step</summary>
+      <ul id="log"></ul>
+    </details>
+  </section>
+</main>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DIRS = ["north","south","east","west"];
+const Cap = s => s[0].toUpperCase() + s.slice(1);
+
+const STARTER = `// Check which directions have cars
+if (northCar || southCar) {
+  setLight("northSouth", "green");
+  wait(3);
+
+  setLight("northSouth", "yellow");
+  wait(1);
+
+  allRed();
+  wait(1);
+}
+
+if (eastCar || westCar) {
+  setLight("eastWest", "green");
+  wait(3);
+
+  setLight("eastWest", "yellow");
+  wait(1);
+
+  allRed();
+  wait(1);
+}
+`;
+
+/* ---------- Runs inside a Web Worker, together with the student's code ---------- */
+const WORKER_RUNTIME = function () {
+  const DIRS = ["north","south","east","west"];
+  const GROUPS = {north:["north"],south:["south"],east:["east"],west:["west"],
+    northsouth:["north","south"],eastwest:["east","west"],all:DIRS};
+  const queue = Object.assign({}, __START);
+  const light = {north:"red",south:"red",east:"red",west:"red"};
+  const nextGo = {};
+  let t = 0, steps = 0, reads = 0, halted = null, again = false;
+
+  const send = m => self.postMessage(m);
+  function lineNow() {
+    const found = String(new Error().stack).match(/:\d+:\d+/g) || [];
+    for (const f of found) {
+      const n = Number(f.split(":")[1]) - __OFFSET;
+      if (n >= 1 && n <= __LINES) return n;
+    }
+    return null;
+  }
+  function halt(kind, text) { halted = halted || {kind, text, line: lineNow()}; throw halted; }
+  function step() {
+    if (halted) throw halted;
+    if (++steps > 250 || t > 240) halt("limit", "Your program was still going after many steps, so Traffic Town stopped it.");
+  }
+  function group(d, fn) {
+    const g = GROUPS[String(d).toLowerCase()];
+    if (!g) halt("error", fn + '() does not know the direction "' + d + '". Use "north", "south", "east", "west", "northSouth" or "eastWest".');
+    return g;
+  }
+  function checkCrash() {
+    const has = (a, c) => a.some(d => light[d] === c);
+    const ns = ["north","south"], ew = ["east","west"];
+    if ((has(ns,"green") && (has(ew,"green") || has(ew,"yellow"))) ||
+        (has(ew,"green") && has(ns,"yellow")))
+      halt("crash", "Crossing roads were both allowed to drive. Turn one road red (try allRed()) before the other turns green.");
+  }
+  function change(dirs, color, line) {
+    let skipped = false;
+    for (const d of dirs) {
+      if (color === "green" && light[d] !== "green") nextGo[d] = t + 0.4;
+      if (color === "red" && light[d] === "green") skipped = true;
+      light[d] = color;
+    }
+    send({type:"light", lights:Object.assign({}, light), line});
+    if (skipped) send({type:"tip", text:"A light jumped from green to red. Show yellow first so drivers can slow down."});
+  }
+
+  self.setLight = function (direction, color) {
+    step();
+    const dirs = group(direction, "setLight");
+    const c = String(color).toLowerCase();
+    if (!["red","yellow","green"].includes(c)) halt("error", 'setLight() does not know the color "' + color + '". Use "red", "yellow" or "green".');
+    const line = lineNow();
+    send({type:"say", text:'setLight("' + direction + '", "' + c + '")'});
+    change(dirs, c, line);
+    checkCrash();
+  };
+  self.allRed = function () {
+    step();
+    send({type:"say", text:"allRed()"});
+    change(DIRS, "red", lineNow());
+  };
+  self.wait = function (seconds) {
+    step();
+    if (typeof seconds !== "number" || !(seconds >= 0) || seconds > 30) halt("error", "wait() needs a number of seconds from 0 to 30, like wait(3).");
+    const go = [];
+    for (const d of DIRS) {
+      if (light[d] !== "green") continue;
+      let at = Math.max(nextGo[d], t);
+      while (queue[d] > 0 && at <= t + seconds) { go.push({dir:d, at:at - t}); queue[d]--; at += 1; }
+      nextGo[d] = at;
+    }
+    go.sort((a, b) => a.at - b.at);
+    send({type:"wait", seconds, go, say:"wait(" + seconds + ")", line:lineNow()});
+    t += seconds;
+  };
+  self.moveCars = function (direction) {
+    step();
+    const go = [], blocked = [];
+    let longest = 0;
+    for (const d of group(direction, "moveCars")) {
+      if (light[d] !== "green") { if (queue[d]) blocked.push(d); continue; }
+      const n = queue[d];
+      for (let i = 0; i < n; i++) go.push({dir:d, at:i * 0.5});
+      queue[d] = 0;
+      longest = Math.max(longest, n * 0.5);
+    }
+    go.sort((a, b) => a.at - b.at);
+    const seconds = longest ? longest + 0.8 : 0.4;
+    send({type:"wait", seconds, go, say:'moveCars("' + direction + '")', line:lineNow()});
+    if (blocked.length) send({type:"tip", text:"moveCars() could not move the " + blocked.join(" and ") + " cars because their light is not green."});
+    t += seconds;
+  };
+  self.repeatCycle = function () { step(); again = true; };
+
+  for (const d of DIRS) {
+    Object.defineProperty(self, d + "Car", {configurable:true, get() {
+      if (halted) throw halted;
+      if (++reads > 3000) halt("limit", "A loop kept checking the sensors without ever ending.");
+      return queue[d] > 0;
+    }});
+  }
+  self.console = {log: (...a) => { step(); send({type:"print", text:a.map(String).join(" ")}); }};
+
+  self.__main = function (program) {
+    const total = () => DIRS.reduce((s, d) => s + queue[d], 0);
+    try {
+      for (let cycle = 1; ; cycle++) {
+        again = false;
+        const before = total();
+        program();
+        if (!again || total() === 0) break;
+        if (total() === before) { send({type:"tip", text:"repeatCycle() stopped because a whole cycle moved no cars."}); break; }
+        if (cycle >= 12) break;
+        send({type:"say", text:"repeatCycle(): checking the sensors again"});
+      }
+      send({type:"done"});
+    } catch (e) {
+      if (halted) send({type:"done", problem:halted});
+      else {
+        const found = String(e && e.stack).match(/:\d+:\d+/g) || [];
+        let line = null;
+        for (const f of found) { const n = Number(f.split(":")[1]) - __OFFSET; if (n >= 1 && n <= __LINES) { line = n; break; } }
+        send({type:"done", problem:{kind:"error", text:String(e && e.message || e), line}});
+      }
+    }
+  };
+};
+
+/* Execute the student's code. Calls back with the list of commands it produced. */
+let worker = null;
+function execute(code, start, callback) {
+  const lines = code.split("\n").length;
+  const head = offset => "const __START=" + JSON.stringify(start) + ",__OFFSET=" + offset + ",__LINES=" + lines + ";\n" +
+    "(" + WORKER_RUNTIME.toString() + ")();\n__main(function () {\n";
+  const offset = head(0).split("\n").length - 1;
+  const url = URL.createObjectURL(new Blob([head(offset), code, "\n});\n"], {type:"text/javascript"}));
+  const events = [];
+  let timer = 0;
+  const finish = problem => {
+    clearTimeout(timer);
+    if (worker) worker.terminate();
+    worker = null;
+    URL.revokeObjectURL(url);
+    callback(events, problem);
+  };
+  try { worker = new Worker(url); }
+  catch (e) { return finish({kind:"error", text:"This browser blocked the code runner. Try opening the page in Chrome, Edge or Firefox."}); }
+  worker.onmessage = m => m.data.type === "done" ? finish(m.data.problem) : events.push(m.data);
+  worker.onerror = e => {
+    e.preventDefault();
+    const line = e.lineno ? Math.min(Math.max(e.lineno - offset, 1), lines) : null;
+    finish({kind:"syntax", line, text:String(e.message || "Something is typed incorrectly.").replace(/^Uncaught /, "")});
+  };
+  timer = setTimeout(() => finish({kind:"limit", text:"Your code ran for too long. Look for a loop that never ends."}), 2000);
+}
+
+/* ---------- The map ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+const map = $("map");
+const rect = (x, y, w, h, fill, rx = 0, p = map) => el("rect", {x, y, width:w, height:h, rx, fill}, p);
+const circ = (cx, cy, r, fill, p = map) => el("circle", {cx, cy, r, fill}, p);
+
+function tree(x, y, s) {
+  circ(x + 4, y + 5, s, "rgba(40,90,50,.18)"); circ(x, y, s, "#6fbf73");
+  circ(x - s * .3, y - s * .3, s * .55, "#8ed188");
+}
+function scenery() {
+  [[70,70,24],[110,96,16],[530,74,22],[80,522,20],[520,516,24],[486,544,15]].forEach(a => tree(...a));
+  // roads and sidewalks
+  rect(212, 0, 176, 600, "#f3ead6"); rect(0, 212, 600, 176, "#f3ead6");
+  rect(220, 0, 160, 600, "#8795a6"); rect(0, 220, 600, 160, "#8795a6");
+  for (let p = 6; p < 190; p += 28) {
+    for (const [a, b] of [[p, 0], [600 - p - 16, 0]]) { rect(298, a, 4, 16, "#ffe37a", 2); rect(a, 298, 16, 4, "#ffe37a", 2); }
+  }
+  // stop lines (incoming lane only)
+  rect(222, 209, 76, 7, "#fff", 2); rect(302, 384, 76, 7, "#fff", 2);
+  rect(384, 222, 7, 76, "#fff", 2); rect(209, 302, 7, 76, "#fff", 2);
+}
+
+const LAMP = {red:"#ff5a52", yellow:"#ffd23e", green:"#46d675"};
+const lamps = {};
+function buildSignals() {
+  const spots = {north:[184,134,false], south:[386,394,false], east:[394,184,true], west:[134,386,true]};
+  for (const d of DIRS) {
+    const [x, y, flat] = spots[d];
+    rect(x, y, flat ? 72 : 30, flat ? 30 : 72, "#32465c", 11);
+    lamps[d] = {};
+    ["red","yellow","green"].forEach((c, i) => {
+      lamps[d][c] = circ(x + (flat ? 15 + i * 21 : 15), y + (flat ? 15 : 15 + i * 21), 9, LAMP[c]);
+    });
+  }
+  const at = {north:[430,34], south:[170,576], east:[548,414], west:[52,196]};
+  for (const d of DIRS) {
+    const [x, y] = at[d];
+    el("text", {x, y, "text-anchor":"middle", "font-size":18, "font-weight":600}, map).textContent = Cap(d);
+  }
+}
+function showLights(l) {
+  for (const d of DIRS) for (const c in LAMP) {
+    const on = l[d] === c;
+    lamps[d][c].setAttribute("opacity", on ? 1 : .16);
+    if (on) lamps[d][c].setAttribute("stroke", "#fff"); else lamps[d][c].removeAttribute("stroke");
+    lamps[d][c].setAttribute("stroke-width", 2);
+  }
+}
+
+/* ---------- Cars ---------- */
+const PATH = { // front-of-queue position and heading
+  north:{x:260, y:183, dx:0, dy:1, rot:90},
+  south:{x:340, y:417, dx:0, dy:-1, rot:270},
+  east:{x:417, y:260, dx:-1, dy:0, rot:180},
+  west:{x:183, y:340, dx:1, dy:0, rot:0}
+};
+const COLORS = ["#ff8077","#5cb8ee","#ffc93f","#7fce78","#b794e8","#ff9f55","#ff8fc0","#4ecdc0"];
+const STYLES = ["sedan","bug","pickup","taxi","racer"];
+const carLayer = () => $("cars");
+
+function drawCar(spec) {
+  const g = el("g", {}, carLayer());
+  const c = spec.color, bug = spec.style === "bug";
+  rect(-20, -13, 44, 32, "rgba(20,40,60,.22)", 11, g);
+  for (const [x, y] of [[-16,-18],[8,-18],[-16,12],[8,12]]) rect(x, y, 10, 6, "#2d3e50", 2, g);
+  rect(-22, -15, 44, 30, c, bug ? 15 : 9, g);
+  if (spec.style === "pickup") {
+    rect(-19, -12, 18, 24, "rgba(0,0,0,.22)", 3, g);
+    rect(-15, -8, 9, 9, "#c99a6b", 2, g);
+    rect(2, -11, 11, 22, "#dff4ff", 4, g);
+  } else {
+    rect(2, -11, 9, 22, "#dff4ff", 4, g);
+    rect(-15, -10, 6, 20, "#dff4ff", 3, g);
+    rect(-9, -11, 12, 22, "rgba(255,255,255,.28)", bug ? 8 : 3, g);
+  }
+  if (spec.style === "taxi") rect(-7, -6, 8, 12, "#fff", 2, g);
+  if (spec.style === "racer") { rect(-22, -4, 44, 3, "#fff", 0, g); rect(-22, 2, 44, 3, "#fff", 0, g); }
+  circ(20, -9, 3, "#fff3a8", g); circ(20, 9, 3, "#fff3a8", g);
+  rect(-23, -11, 3, 6, "#c93b3b", 1, g); rect(-23, 5, 3, 6, "#c93b3b", 1, g);
+  return g;
+}
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let scenario = null, queues = {}, leaving = [], passed = 0;
+
+function randomScenario() {
+  const key = s => DIRS.map(d => s[d].length).join();
+  let s;
+  do {
+    s = {};
+    for (const d of DIRS) {
+      const n = Math.random() < .65 ? 1 + Math.floor(Math.random() * 4) : 0;
+      s[d] = Array.from({length:n}, () => ({color:pick(COLORS), style:pick(STYLES)}));
+    }
+  } while (DIRS.every(d => !s[d].length) || (scenario && key(s) === key(scenario)));
+  return s;
+}
+function place(car) {
+  const p = PATH[car.dir];
+  car.node.setAttribute("transform", `translate(${p.x - p.dx * car.back} ${p.y - p.dy * car.back}) rotate(${p.rot})`);
+}
+function layoutScenario() {
+  carLayer().textContent = "";
+  leaving = []; passed = 0;
+  for (const d of DIRS) {
+    queues[d] = scenario[d].map((spec, i) => {
+      const car = {dir:d, node:drawCar(spec), back:i * 50, v:0};
+      place(car);
+      return car;
+    });
+  }
+  $("bonk").setAttribute("visibility", "hidden");
+  showLights({north:"red",south:"red",east:"red",west:"red"});
+  updateCounts();
+}
+function updateCounts() {
+  const sensors = $("sensors");
+  sensors.textContent = "";
+  for (const d of DIRS) {
+    const n = queues[d].length, words = n === 0 ? "no cars" : n === 1 ? "1 car" : n + " cars";
+    const div = document.createElement("div");
+    div.className = "sensor" + (n ? " on" : "");
+    const b = document.createElement("b");
+    b.textContent = Cap(d) + ": " + words;
+    div.append(b, `${d}Car = ${n > 0}`);
+    sensors.appendChild(div);
+  }
+  const total = DIRS.reduce((s, d) => s + scenario[d].length, 0);
+  $("score").textContent = `${passed} of ${total} cars through`;
+}
+function release(dir) {
+  const car = queues[dir].shift();
+  if (!car) return;
+  leaving.push(car);
+  passed++;
+  updateCounts();
+}
+
+/* ---------- Playback ---------- */
+let play = null, last = 0;
+const speed = () => Number($("speed").value);
+
+function say(text) { const t = $("msg").querySelector("strong"); if (t) t.textContent = text; }
+function log(text) {
+  const li = document.createElement("li");
+  li.textContent = text;
+  $("log").appendChild(li);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+function message(kind, title, text) {
+  const m = $("msg");
+  m.className = kind;
+  m.textContent = "";
+  const s = document.createElement("strong");
+  s.textContent = title;
+  m.appendChild(s);
+  for (const t of [].concat(text)) { const p = document.createElement("p"); p.textContent = t; m.appendChild(p); }
+}
+let running = false;
+function busy(on) {
+  running = on;
+  $("run").textContent = on ? "■ Stop" : "▶ Run";
+  $("run").classList.toggle("stop", on);
+}
+
+function run() {
+  layoutScenario();
+  $("log").textContent = "";
+  setMark(null);
+  busy(true);
+  message("", "Running your code…", "The yellow line shows what is happening now.");
+  const start = {};
+  for (const d of DIRS) start[d] = scenario[d].length;
+  execute(src.value, start, (events, problem) => {
+    play = {events, problem, i:0, step:null, clock:0, tips:[]};
+  });
+}
+
+function advance(dt) {
+  const p = play;
+  if (p.step) {
+    const s = p.step;
+    s.elapsed += dt;
+    p.clock += s.timed ? Math.min(dt, s.seconds - (s.elapsed - dt)) : 0;
+    while (s.go.length && s.go[0].at <= s.elapsed) release(s.go.shift().dir);
+    if (s.timed) say(`${s.say}   ⏱ ${p.clock.toFixed(1)} s`);
+    if (s.elapsed >= s.seconds) p.step = null;
+    return;
+  }
+  const e = p.events[p.i++];
+  if (!e) {
+    if (!leaving.length) finishRun();
+    return;
+  }
+  if (e.line) setMark(e.line);
+  if (e.type === "light") { showLights(e.lights); p.step = {elapsed:0, seconds:.25, go:[]}; }
+  else if (e.type === "say") { say(e.text); log(e.text); }
+  else if (e.type === "tip") { if (!p.tips.includes(e.text)) p.tips.push(e.text); log("Tip: " + e.text); }
+  else if (e.type === "print") log("console: " + e.text);
+  else if (e.type === "wait") { log(e.say); say(e.say); p.step = {elapsed:0, seconds:e.seconds, go:e.go.slice(), say:e.say, timed:true}; }
+}
+
+function finishRun() {
+  const {problem, tips, events, clock} = play;
+  play = null;
+  busy(false);
+  const left = DIRS.filter(d => queues[d].length);
+  const waiting = left.map(d => `${queues[d].length} on ${Cap(d)}`).join(", ");
+  const where = problem && problem.line ? ` (line ${problem.line})` : "";
+  setMark(problem && problem.line ? problem.line : null, !!problem);
+
+  if (problem && problem.kind === "syntax") {
+    message("bad", "Check your typing" + where, [problem.text, "Common causes: a missing } or ), or a missing quote mark."]);
+  } else if (problem && problem.kind === "error") {
+    const hint = /is not defined/.test(problem.text) ? "Check spelling and capital letters. setLight and setlight are different names." : "";
+    message("bad", "Something went wrong" + where, hint ? [problem.text, hint] : problem.text);
+  } else if (problem && problem.kind === "crash") {
+    $("bonk").setAttribute("visibility", "visible");
+    message("bad", "Bonk! Unsafe lights" + where, problem.text);
+  } else if (!left.length) {
+    message(tips.length || problem ? "warn" : "good", `Every car got through in ${clock.toFixed(1)} seconds`,
+      (problem ? [problem.text] : tips.length ? [tips[0]] : ["Press New traffic to test your code again."]));
+  } else {
+    let advice = "A green light lets one car through each second. Try a longer wait(), or add repeatCycle() at the end.";
+    if (!events.some(e => e.type === "light")) advice = "Your code never changed a light for this traffic. Check your if conditions and use setLight().";
+    else if (!events.some(e => e.type === "wait")) advice = "No time passed, so no one could drive. Add wait(3) after turning a light green.";
+    message("warn", `Still waiting: ${waiting}`, [problem ? problem.text : tips[0] || advice]);
+  }
+}
+
+function halt() {
+  if (worker) { worker.terminate(); worker = null; }
+  play = null;
+  busy(false);
+}
+function stop() {
+  halt();
+  showLights({north:"red",south:"red",east:"red",west:"red"});
+  message("", "Stopped", "Press Run to try the same traffic again.");
+}
+function fresh() {
+  halt();
+  scenario = randomScenario();
+  layoutScenario();
+  setMark(null);
+  $("log").textContent = "";
+  message("", "Cars are waiting!", "Change the code if you like, then press Run.");
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000 || 0, .05) * speed();
+  last = now;
+  if (play) advance(dt);
+  for (const car of leaving) {
+    car.v = Math.min(car.v + 300 * dt, 270);
+    car.back -= car.v * dt;
+    place(car);
+  }
+  leaving = leaving.filter(c => {
+    if (c.back > -480) return true;
+    c.node.remove();
+    return false;
+  });
+  for (const d of DIRS) queues[d].forEach((car, i) => {
+    if (car.back > i * 50) { car.back = Math.max(i * 50, car.back - 90 * dt); place(car); }
+  });
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Editor ---------- */
+const src = $("src"), hl = $("hl"), mark = $("mark");
+let markLine = null;
+const TOKEN = /(\/\/.*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?)|\b(if|else|for|while|let|const|var|function|return|break|continue|true|false)\b|\b(setLight|wait|moveCars|allRed|repeatCycle)\b|\b(northCar|southCar|eastCar|westCar)\b|\b(\d+(?:\.\d+)?)\b/g;
+const CLASS = [null,"c","s","k","f","v","n"];
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function paint() {
+  const code = src.value;
+  let out = "", from = 0;
+  for (const m of code.matchAll(TOKEN)) {
+    const i = m.findIndex((g, k) => k > 0 && g !== undefined);
+    out += esc(code.slice(from, m.index)) + `<span class="${CLASS[i]}">${esc(m[0])}</span>`;
+    from = m.index + m[0].length;
+  }
+  hl.innerHTML = out + esc(code.slice(from)) + "\n ";
+  $("nums").textContent = code.split("\n").map((_, i) => i + 1).join("\n");
+  sync();
+}
+function sync() {
+  hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft;
+  $("nums").style.transform = `translateY(${-src.scrollTop}px)`;
+  mark.hidden = markLine === null;
+  if (markLine !== null) mark.style.top = (10 + (markLine - 1) * 22 - src.scrollTop) + "px";
+}
+function setMark(line, isError) {
+  markLine = line;
+  mark.classList.toggle("err", !!isError);
+  if (line !== null) {
+    const y = (line - 1) * 22;
+    if (y < src.scrollTop || y > src.scrollTop + src.clientHeight - 44) src.scrollTop = Math.max(0, y - 100);
+  }
+  sync();
+}
+function save() { try { localStorage.setItem("traffic-town-code", src.value); } catch (e) {} }
+function edited() { setMark(null); paint(); save(); }
+function insert(text) {
+  src.focus();
+  if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+    src.setRangeText(text, src.selectionStart, src.selectionEnd, "end");
+    edited();
+  }
+}
+let escaped = false;
+src.addEventListener("input", edited);
+src.addEventListener("scroll", sync);
+src.addEventListener("keydown", e => {
+  if (e.key === "Escape") { escaped = true; return; }
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!running) run(); return; }
+  if (e.key === "Tab" && !e.shiftKey && !escaped) { e.preventDefault(); insert("  "); }
+  else if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    const before = src.value.slice(0, src.selectionStart).split("\n").pop();
+    insert("\n" + before.match(/^\s*/)[0] + (/\{\s*$/.test(before) ? "  " : ""));
+  }
+  escaped = false;
+});
+
+const REF = [
+  ['setLight("northSouth", "green");', 'Changes lights. Directions: "north", "south", "east", "west", "northSouth", "eastWest". Colors: "red", "yellow", "green".'],
+  ['wait(3);', "Lets that many seconds pass. On green, one car drives through each second."],
+  ['moveCars("north");', "Sends every waiting car in that direction through, if its light is green."],
+  ['allRed();', "Turns all four lights red."],
+  ['repeatCycle();', "Runs your whole program again, with fresh sensor readings, while cars are still waiting."],
+  ['if (northCar) {\n  \n} else {\n  \n}', "Variables northCar, southCar, eastCar, westCar are true when a car is waiting. || means “or”, && means “and”, ! means “not”."],
+  ['while (northCar) {\n  wait(1);\n}', "Repeats while the condition is true. Turn the light green first, or it will never end."],
+  ['for (let i = 0; i < 3; i++) {\n  \n}', "Repeats a set number of times."]
+];
+const LABEL = {5:"if / else", 6:"while loop", 7:"for loop"};
+REF.forEach(([code, help], i) => {
+  const row = document.createElement("div"); row.className = "row";
+  const b = document.createElement("button"); b.textContent = LABEL[i] || code.replace(/;$/, "");
+  b.onclick = () => {
+    const at = src.selectionStart, startOfLine = at === 0 || src.value[at - 1] === "\n";
+    insert((startOfLine ? "" : "\n") + code + "\n");
+  };
+  const s = document.createElement("span"); s.textContent = help;
+  row.append(b, s);
+  $("ref").appendChild(row);
+});
+
+/* Restore asks twice so nobody loses work by accident */
+let sure = 0;
+$("restore").onclick = () => {
+  const b = $("restore");
+  clearTimeout(sure);
+  if (b.dataset.sure) { delete b.dataset.sure; b.textContent = "Restore starter code"; src.value = STARTER; edited(); return; }
+  b.dataset.sure = "1"; b.textContent = "Click again to erase your code";
+  sure = setTimeout(() => { delete b.dataset.sure; b.textContent = "Restore starter code"; }, 3000);
+};
+
+/* ---------- Start ---------- */
+scenery();
+el("g", {id:"cars"}, map);
+buildSignals();
+const bonk = el("g", {id:"bonk", visibility:"hidden"}, map);
+el("polygon", {points:Array.from({length:24}, (_, i) => {
+  const r = i % 2 ? 48 : 78, a = i * Math.PI / 12;
+  return `${300 + r * Math.cos(a)},${300 + r * Math.sin(a)}`;
+}).join(" "), fill:"#ffdf6b", stroke:"#d9534a", "stroke-width":4}, bonk);
+el("text", {x:300, y:310, "text-anchor":"middle", "font-size":30, "font-weight":700}, bonk).textContent = "BONK!";
+
+$("run").onclick = () => running ? stop() : run();
+$("newScn").onclick = fresh;
+let saved = null;
+try { saved = localStorage.getItem("traffic-town-code"); } catch (e) {}
+src.value = saved || STARTER;
+paint();
+fresh();
+requestAnimationFrame(frame);
+</script>
